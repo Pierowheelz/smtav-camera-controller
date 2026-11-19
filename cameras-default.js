@@ -24,7 +24,6 @@ const deviceMapper = {
             negative: "rightup",
             positive: "rightdown"
         },
-        isMoving: false,
     },
     "STICK_L_VERT": {
         url: cameraLeft,
@@ -42,7 +41,6 @@ const deviceMapper = {
             negative: "leftdown",
             positive: "rightdown"
         },
-        isMoving: false,
     },
     "STICK_R_HORIZ": {
         url: cameraRight,
@@ -60,7 +58,6 @@ const deviceMapper = {
             negative: "rightup",
             positive: "rightdown"
         },
-        isMoving: false,
     },
     "STICK_R_VERT": {
         url: cameraRight,
@@ -78,7 +75,6 @@ const deviceMapper = {
             negative: "leftdown",
             positive: "rightdown"
         },
-        isMoving: false,
     },
     "TRIGGER_L": {
         url: cameraLeft,
@@ -87,7 +83,6 @@ const deviceMapper = {
         maxPanSpeed: 5, // Also used for Zoom speed
         maxTiltSpeed: 0,
         zero: "zoomstop",
-        isMoving: false,
     },
     "BUMPER_L": {
         url: cameraLeft,
@@ -102,7 +97,6 @@ const deviceMapper = {
         maxPanSpeed: 5, // Also used for Zoom speed
         maxTiltSpeed: 0,
         zero: "zoomstop",
-        isMoving: false,
     },
     "BUMPER_R": {
         url: cameraRight,
@@ -130,7 +124,6 @@ const deviceMapper = {
         maxPanSpeed: 1, // Also used for Zoom/Focus speed
         maxTiltSpeed: 0,
         zero: "",
-        isMoving: false,
     },
     "DPAD_VERT": {
         url: [
@@ -142,7 +135,6 @@ const deviceMapper = {
         maxPanSpeed: 2, // Also used for Zoom/Focus speed
         maxTiltSpeed: 0,
         zero: "focusstop",
-        isMoving: false,
     },
 };
 

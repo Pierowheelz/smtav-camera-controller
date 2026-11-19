@@ -18,6 +18,12 @@ Installation and setup
 1. Edit the camera.js file and set up your actions.
 1. Run `node index.js`.
 
+Fine control
+---
+The cameras only accept whole-number speeds, and speed 1 is the slowest. To go slower, a light push on a stick or trigger pulses speed 1 on and off. The harder you push, the longer each pulse lasts. A quick tap moves the camera only while the stick is out of the deadzone, so small taps give small nudges. Push past speed 1 and the camera runs at a steady speed.
+
+Tune this with the `TUNING` values at the top of `index.js`. Set `pulsePeriodMs` to `0` to turn pulsing off. Run the tests with `npm test`.
+
 Troubleshooting
 ---
 If nothing displays in the console when pressing buttons on your controller, make sure that you are running in Linux (I recommend Fedora KDE) on a desktop-based operating system and that Chrome and Puppeteer are installed.
