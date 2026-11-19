@@ -64,6 +64,7 @@ const init = async () => {
             console.error( "Error controller Event Handler", e );
         }
     } );
+    gameController.on( 'disconnected', () => controls.forEach( control => control.update( {} ) ) );
     gameController.on( 'log', (msg) => console.warn(msg) );
 };
 

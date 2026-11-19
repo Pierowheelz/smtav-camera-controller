@@ -26,6 +26,8 @@ Tune this with the `TUNING` values at the top of `index.js`. Set `pulsePeriodMs`
 
 Troubleshooting
 ---
+If the cameras stopped responding after updating, check `username` and `password` in cameras.js. Older versions never actually sent them, so wrong credentials went unnoticed.
+ 
 If nothing displays in the console when pressing buttons on your controller, make sure that you are running in Linux (I recommend Fedora KDE) on a desktop-based operating system and that Chrome and Puppeteer are installed.
  
 If inputs are double-triggering or doing strange things, make sure you only have one controller connected.

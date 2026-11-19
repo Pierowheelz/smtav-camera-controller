@@ -95,30 +95,33 @@ class Control {
 
     // Moves at speed 1 for part of each period and stops for the rest, averaging out to a speed below 1.
     startPulsing(query, duty) {
-        const isNew = !this.pulse;
-        this.pulse = { ...this.pulse, query, duty };
-        if (isNew) {
-            this.pulseOn();
-        } else if (this.pulse.on) {
+        if (!this.pulse) {
+            this.pulse = { query, duty };
+            this.pulsePhase(true);
+            return;
+        }
+        Object.assign(this.pulse, { query, duty });
+        if (this.pulse.on) {
             this.send(query);
         }
     }
 
-    pulseOn() {
+    // A phase ends only once its command has reached the camera, so on a slow camera the next start can't replace a queued stop.
+    pulsePhase(on) {
+        const pulse = this.pulse;
         const { pulsePeriodMs, pulseMinOnMs } = this.tuning;
-        const onMs = Math.min(pulsePeriodMs, Math.max(pulseMinOnMs, this.pulse.duty * pulsePeriodMs));
+        const onMs = Math.min(pulsePeriodMs, Math.max(pulseMinOnMs, pulse.duty * pulsePeriodMs));
         const offMs = pulsePeriodMs - onMs;
-        this.pulse.on = true;
-        this.send(this.pulse.query);
-        this.pulse.timer = setTimeout(() => {
-            if (offMs < pulseMinOnMs) {
-                this.pulseOn();
-                return;
+        pulse.on = on || offMs < pulseMinOnMs;
+        const delivered = this.send(pulse.on ? pulse.query : this.primary.zero);
+        const elapsed = new Promise((resolve) => {
+            pulse.timer = setTimeout(resolve, pulse.on ? onMs : offMs);
+        });
+        Promise.all([delivered, elapsed]).then(() => {
+            if (this.pulse === pulse) {
+                this.pulsePhase(!pulse.on);
             }
-            this.pulse.on = false;
-            this.send(this.primary.zero);
-            this.pulse.timer = setTimeout(() => this.pulseOn(), offMs);
-        }, onMs);
+        });
     }
 
     stopPulsing() {
@@ -130,14 +133,14 @@ class Control {
 
     send(query) {
         if (query === this.lastQuery) {
-            return;
+            return Promise.resolve();
         }
         this.lastQuery = query;
         if (!query) {
-            return;
+            return Promise.resolve();
         }
         const urls = Array.isArray(this.primary.url) ? this.primary.url : [this.primary.url];
-        urls.filter(Boolean).forEach((url) => this.link.send(url, query));
+        return Promise.all(urls.filter(Boolean).map((url) => this.link.send(url, query)));
     }
 }
 

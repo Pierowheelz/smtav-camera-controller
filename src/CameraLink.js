@@ -8,7 +8,7 @@ const PAN_TILT_ACTIONS = new Set([
 const channelOf = (action) => {
     if (PAN_TILT_ACTIONS.has(action)) return 'pantilt';
     if (action.startsWith('zoom')) return 'zoom';
-    if (action.includes('focus')) return 'focus';
+    if (action.startsWith('focus')) return 'focus';
     return null;
 };
 
@@ -33,6 +33,7 @@ class CameraLink {
     }
 
     // One request in flight per camera channel, so commands can never overtake each other.
+    // Resolves once the command has been sent, or dropped in favour of a newer one.
     send(cameraUrl, query) {
         const channel = channelOf(query.split('&')[0]);
         const key = `${cameraUrl} ${channel ?? 'other'}`;
@@ -40,13 +41,16 @@ class CameraLink {
             this.lanes.set(key, { busy: false, queue: [] });
         }
         const lane = this.lanes.get(key);
-        const url = cameraUrl + '?ptzcmd&' + query;
-        if (channel) {
-            lane.queue = [url];
-        } else {
-            lane.queue.push(url);
-        }
-        this.pump(lane);
+        return new Promise((done) => {
+            const command = { url: cameraUrl + '?ptzcmd&' + query, done };
+            if (channel) {
+                lane.queue.forEach((replaced) => replaced.done());
+                lane.queue = [command];
+            } else {
+                lane.queue.push(command);
+            }
+            this.pump(lane);
+        });
     }
 
     pump(lane) {
@@ -54,8 +58,10 @@ class CameraLink {
             return;
         }
         lane.busy = true;
-        this.request(lane.queue.shift()).finally(() => {
+        const command = lane.queue.shift();
+        this.request(command.url).finally(() => {
             lane.busy = false;
+            command.done();
             this.pump(lane);
         });
     }

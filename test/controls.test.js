@@ -12,7 +12,7 @@ const AXIS_CONFIG = { axes: ['STICK_L_HORIZ', 'STICK_L_VERT', 'TRIGGER_L'], trig
 
 const rig = () => {
     const sent = [];
-    const link = { send: (url, query) => sent.push(`${url === LEFT_CAM ? 'L' : 'R'} ${query}`) };
+    const link = { send: (url, query) => Promise.resolve(sent.push(`${url === LEFT_CAM ? 'L' : 'R'} ${query}`)) };
     const devices = structuredClone(defaultDevices);
     const controls = buildControls(devices, link, TUNING);
     const update = (rates) => controls.forEach((c) => c.update(rates));
@@ -75,47 +75,78 @@ test('a small sideways drift does not turn a vertical move into a diagonal', () 
     assert.deepEqual(sent, ['L down&1&3']);
 });
 
-test('a light push crawls by pulsing speed 1', (t) => {
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+const clock = (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
+    return async (ms) => {
+        await settle();
+        t.mock.timers.tick(ms);
+        await settle();
+    };
+};
+
+test('a light push crawls by pulsing speed 1', async (t) => {
+    const advance = clock(t);
     const { sent, update } = rig();
     update({ STICK_L_HORIZ: -0.1 });
     assert.deepEqual(sent, ['L left&1']);
-    t.mock.timers.tick(100);
+    await advance(100);
     assert.deepEqual(sent, ['L left&1', 'L ptzstop']);
-    t.mock.timers.tick(150);
+    await advance(150);
     assert.deepEqual(sent, ['L left&1', 'L ptzstop', 'L left&1']);
     update({ STICK_L_HORIZ: 0 });
-    t.mock.timers.tick(1000);
+    await advance(1000);
     assert.deepEqual(sent, ['L left&1', 'L ptzstop', 'L left&1', 'L ptzstop']);
 });
 
-test('a quick tap moves only for as long as the stick is out', (t) => {
-    t.mock.timers.enable({ apis: ['setTimeout'] });
+test('a quick tap moves only for as long as the stick is out', async (t) => {
+    const advance = clock(t);
     const { sent, update } = rig();
     update({ STICK_L_HORIZ: 0.15 });
-    t.mock.timers.tick(20);
+    await advance(20);
     update({ STICK_L_HORIZ: 0 });
-    t.mock.timers.tick(1000);
+    await advance(1000);
     assert.deepEqual(sent, ['L right&1', 'L ptzstop']);
 });
 
-test('pushing harder out of a crawl switches to a steady speed', (t) => {
-    t.mock.timers.enable({ apis: ['setTimeout'] });
+test('pushing harder out of a crawl switches to a steady speed', async (t) => {
+    const advance = clock(t);
     const { sent, update } = rig();
     update({ STICK_L_HORIZ: 0.1 });
     update({ STICK_L_HORIZ: 0.9 });
-    t.mock.timers.tick(1000);
+    await advance(1000);
     assert.deepEqual(sent, ['L right&1', 'L right&4']);
 });
 
-test('a light trigger pull zooms by pulsing', (t) => {
-    t.mock.timers.enable({ apis: ['setTimeout'] });
+test('a light trigger pull zooms by pulsing', async (t) => {
+    const advance = clock(t);
     const { sent, update } = rig();
     update({ TRIGGER_R: 0.1 });
-    t.mock.timers.tick(124);
+    await advance(124);
     assert.deepEqual(sent, ['R zoomin&1']);
-    t.mock.timers.tick(1);
+    await advance(1);
     assert.deepEqual(sent, ['R zoomin&1', 'R zoomstop']);
+    update({ TRIGGER_R: 0 });
+});
+
+test('on a slow camera every pulse still ends in a stop', async (t) => {
+    const advance = clock(t);
+    const { link, requests, respond } = fakeCamera();
+    const [stick] = buildControls(structuredClone(defaultDevices), link, TUNING);
+    stick.update({ STICK_L_HORIZ: 0.1 });
+    for (let ms = 50; ms <= 3600; ms += 50) {
+        await advance(50);
+        if (0 === ms % 600) {
+            await respond();
+        }
+    }
+    stick.update({});
+    while (requests.length > requests.filter((r) => r.answered).length) {
+        await respond();
+    }
+    const urls = requests.map((r) => r.url);
+    assert.deepEqual(urls.slice(0, 6), ['right&1', 'ptzstop', 'right&1', 'ptzstop', 'right&1', 'ptzstop']);
+    assert.equal(urls.at(-1), 'ptzstop');
 });
 
 test('d-pad focus lock has no stop action, so it is sent once per press', () => {
@@ -130,8 +161,12 @@ const fakeCamera = () => {
     const requests = [];
     const pending = [];
     const fetchImpl = (url, init) => {
-        requests.push({ url: url.split('?ptzcmd&')[1], init });
-        return new Promise((resolve) => pending.push(() => resolve({ status: 200 })));
+        const request = { url: url.split('?ptzcmd&')[1], init, answered: false };
+        requests.push(request);
+        return new Promise((resolve) => pending.push(() => {
+            request.answered = true;
+            resolve({ status: 200 });
+        }));
     };
     const respond = async () => {
         pending.shift()();
@@ -154,6 +189,15 @@ test('zoom commands do not wait behind pan/tilt commands', () => {
     link.send(LEFT_CAM, 'left&1');
     link.send(LEFT_CAM, 'zoomin&3');
     assert.deepEqual(requests.map((r) => r.url), ['left&1', 'zoomin&3']);
+});
+
+test('focus lock toggles are never dropped behind a focus move', async () => {
+    const { link, requests, respond } = fakeCamera();
+    link.send(LEFT_CAM, 'focusout&2');
+    link.send(LEFT_CAM, 'focusstop');
+    link.send(LEFT_CAM, 'lock_mfocus&1');
+    await respond();
+    assert.deepEqual(requests.map((r) => r.url), ['focusout&2', 'lock_mfocus&1', 'focusstop']);
 });
 
 test('requests carry basic auth', () => {
