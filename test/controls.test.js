@@ -8,7 +8,7 @@ const { deviceMapper: defaultDevices } = require('../cameras-default');
 const TUNING = { sharedDeadzone: 0.1, speedHysteresis: 0.2, pulsePeriodMs: 250, pulseMinOnMs: 40 };
 const LEFT_CAM = 'http://192.168.1.1/cgi-bin/ptzctrl.cgi';
 const RIGHT_CAM = 'http://192.168.1.2/cgi-bin/ptzctrl.cgi';
-const AXIS_CONFIG = { axes: ['STICK_L_HORIZ', 'STICK_L_VERT', 'TRIGGER_L'], triggers: ['TRIGGER_L'], deadzone: 0.04, exponent: 1.5 };
+const AXIS_CONFIG = { axes: ['STICK_L_HORIZ', 'STICK_L_VERT', 'TRIGGER_L'], triggers: ['TRIGGER_L'], deadzone: 0.04, triggerDeadzone: 0.15, exponent: 1.5 };
 
 const rig = () => {
     const sent = [];
@@ -37,9 +37,19 @@ test('leaving or entering the deadzone always produces an axis event', () => {
     assert.equal(axesChanged(nudge, rest, 0.05), true);
 });
 
-test('a trigger reads zero at rest and before it is first pulled', () => {
-    assert.equal(shapeAxes([0, 0, -1], AXIS_CONFIG).TRIGGER_L, 0);
+const triggerAt = (pull) => shapeAxes([0, 0, pull * 2 - 1], AXIS_CONFIG).TRIGGER_L;
+
+test('a trigger reads zero at rest, before it is first pulled, and through its deadzone', () => {
+    assert.equal(triggerAt(0), 0);
     assert.equal(shapeAxes([0, 0, 0], AXIS_CONFIG).TRIGGER_L, 0);
+    assert.equal(triggerAt(0.15), 0);
+});
+
+test('past its deadzone a trigger rises smoothly from zero to full', () => {
+    const readings = [0.2, 0.3, 0.45, 0.75, 1].map(triggerAt);
+    assert.ok(readings[0] > 0 && readings[0] < 0.1, `${readings}`);
+    assert.ok(readings.every((v, i) => 0 === i || v > readings[i - 1]), `${readings}`);
+    assert.equal(readings.at(-1), 1);
 });
 
 test('holding a stick sends one command, releasing sends one stop', () => {

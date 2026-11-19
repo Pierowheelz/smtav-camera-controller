@@ -2,7 +2,7 @@ const puppeteer = require('puppeteer');
 const EventEmitter = require('events').EventEmitter;
 const { shapeAxes, axesChanged } = require('./axes');
 
-let buttons, axes, triggers, deadzone, noise, exponent;
+let buttons, axes, triggers, deadzone, triggerDeadzone, noise, exponent;
 
 class GameController {
     constructor() {
@@ -21,6 +21,7 @@ class GameController {
         axes = controller.axes;
         triggers = controller.triggers;
         deadzone = controller.deadzone;
+        triggerDeadzone = controller.triggerDeadzone ?? 0.15;
         noise = controller.noise;
         exponent = controller.exponent;
     }
@@ -31,6 +32,7 @@ class GameController {
         axes = controller.axes;
         triggers = controller.triggers;
         deadzone = controller.deadzone;
+        triggerDeadzone = controller.triggerDeadzone ?? 0.15;
         noise = controller.noise;
         exponent = controller.exponent;
     }
@@ -103,7 +105,7 @@ class GameController {
             });
         }, {
             buttonMap: buttons,
-            axisConfig: { axes, triggers, deadzone, exponent },
+            axisConfig: { axes, triggers, deadzone, triggerDeadzone, exponent },
             noise,
             pollMs: this.POLL_INTERVAL_MS,
             debounceMs: this.DEBOUNCE_MS,
