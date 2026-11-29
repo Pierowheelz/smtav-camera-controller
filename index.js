@@ -1,6 +1,6 @@
 const GameController = require('./src/GameController');
 const { CameraLink, ptzQuery } = require('./src/CameraLink');
-const { buildControls } = require('./src/Control');
+const { ControlSet } = require('./src/Control');
 
 const { username, password, deviceMapper } = require('./cameras');
 
@@ -12,7 +12,7 @@ const TUNING = {
 };
 
 const link = new CameraLink({ username, password });
-const controls = buildControls( deviceMapper, link, TUNING );
+const controls = new ControlSet( deviceMapper, link, TUNING );
 
 const args = process.argv.slice(2);
 
@@ -59,12 +59,12 @@ const init = async () => {
     } );
     gameController.on( 'axis', ( e ) => {
         try{
-            controls.forEach( control => control.update( e ) );
+            controls.axis( e );
         } catch( e ){
             console.error( "Error controller Event Handler", e );
         }
     } );
-    gameController.on( 'disconnected', () => controls.forEach( control => control.update( {} ) ) );
+    gameController.on( 'disconnected', () => controls.stopAll() );
     gameController.on( 'log', (msg) => console.warn(msg) );
 };
 
@@ -79,7 +79,13 @@ const buttonCommand = ( button, phase ) => {
         actions.forEach( action => link.send( url, ptzQuery( action, device.buttonSpeed ) ) );
     } );
 };
-const gotButtonDown = ( button ) => buttonCommand( button, 'buttonDown' );
-const gotButtonUp = ( button ) => buttonCommand( button, 'buttonUp' );
+const gotButtonDown = ( button ) => {
+    buttonCommand( button, 'buttonDown' );
+    controls.buttonDown( button );
+};
+const gotButtonUp = ( button ) => {
+    buttonCommand( button, 'buttonUp' );
+    controls.buttonUp( button );
+};
 
 init();

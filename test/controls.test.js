@@ -2,7 +2,7 @@ const { test, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const { shapeAxes, axesChanged } = require('../src/axes');
 const { CameraLink, ptzQuery } = require('../src/CameraLink');
-const { buildControls } = require('../src/Control');
+const { buildControls, ControlSet } = require('../src/Control');
 const { deviceMapper: defaultDevices } = require('../cameras-default');
 
 const TUNING = { sharedDeadzone: 0.1, speedHysteresis: 0.2, pulsePeriodMs: 250, pulseMinOnMs: 40 };
@@ -18,6 +18,42 @@ const rig = () => {
     const update = (rates) => controls.forEach((c) => c.update(rates));
     return { sent, update };
 };
+
+const boostRig = () => {
+    const sent = [];
+    const link = { send: (url, query) => Promise.resolve(sent.push(`${url === LEFT_CAM ? 'L' : 'R'} ${query}`)) };
+    const devices = { ...structuredClone(defaultDevices), A: { speedMultiplier: 2 } };
+    return { sent, controls: new ControlSet(devices, link, TUNING) };
+};
+
+test('holding the boost button doubles a held stick, releasing restores it', () => {
+    const { sent, controls } = boostRig();
+    controls.axis({ STICK_L_HORIZ: 0.75, STICK_L_VERT: -0.5 });
+    controls.buttonDown('A');
+    controls.buttonUp('A');
+    assert.deepEqual(sent, ['L rightup&3&2', 'L rightup&6&4', 'L rightup&3&2']);
+});
+
+test('the boost lifts the top speed to twice the configured max', () => {
+    const { sent, controls } = boostRig();
+    controls.buttonDown('A');
+    controls.axis({ STICK_L_HORIZ: 1 });
+    assert.deepEqual(sent, ['L right&8']);
+});
+
+test('the boost leaves zoom alone', () => {
+    const { sent, controls } = boostRig();
+    controls.axis({ TRIGGER_L: 0.6 });
+    controls.buttonDown('A');
+    assert.deepEqual(sent, ['L zoomin&3']);
+});
+
+test('without a boost button configured, buttons do not change stick speed', () => {
+    const { sent, controls } = boostRig();
+    controls.axis({ STICK_L_HORIZ: 0.75 });
+    controls.buttonDown('B');
+    assert.deepEqual(sent, ['L right&3']);
+});
 
 test('a controller at rest stops producing axis events', () => {
     const rest = shapeAxes([0, 0, -1], AXIS_CONFIG);

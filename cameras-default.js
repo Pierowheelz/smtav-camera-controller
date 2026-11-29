@@ -114,6 +114,10 @@ const deviceMapper = {
             "zoomstop"
         ],
     },
+    // OPTIONAL: Hold a button to multiply every stick's pan/tilt speed (zoom and focus are unaffected).
+    // "A": {
+    //     speedMultiplier: 2,
+    // },
     "DPAD_HORIZ": {
         url: [
             cameraLeft,

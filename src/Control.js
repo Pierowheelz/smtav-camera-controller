@@ -1,4 +1,4 @@
-const { ptzQuery } = require('./CameraLink');
+const { ptzQuery, channelOf } = require('./CameraLink');
 
 // Speed steps are whole numbers from 1 up. Step 0 means "slower than speed 1", which is reached by pulsing speed 1.
 const stepBounds = (step) => {
@@ -37,7 +37,7 @@ class Control {
         this.pulse = null;
     }
 
-    update(rates) {
+    update(rates, speedMultiplier = 1) {
         const motion = this.motion(rates);
         if (!motion) {
             this.stopPulsing();
@@ -47,8 +47,12 @@ class Control {
             return;
         }
 
-        this.panStep = quantize(motion.pan, this.panStep, this.maxPan, this.tuning.speedHysteresis);
-        this.tiltStep = quantize(motion.tilt, this.tiltStep, this.maxTilt, this.tuning.speedHysteresis);
+        // Zoom and focus reuse maxPanSpeed as their speed, so only pan/tilt gets boosted.
+        const boost = ('pantilt' === channelOf(motion.action)) ? speedMultiplier : 1;
+        motion.pan *= boost;
+        motion.tilt *= boost;
+        this.panStep = quantize(motion.pan, this.panStep, this.maxPan * boost, this.tuning.speedHysteresis);
+        this.tiltStep = quantize(motion.tilt, this.tiltStep, this.maxTilt * boost, this.tuning.speedHysteresis);
         const steps = [this.panStep, this.tiltStep].filter((step) => null !== step);
         const speedOf = (step) => (null === step) ? 0 : Math.max(1, step);
         const query = ptzQuery(motion.action, speedOf(this.panStep), speedOf(this.tiltStep));
@@ -161,4 +165,44 @@ const buildControls = (deviceMapper, link, tuning) => {
     return controls;
 };
 
-module.exports = { Control, buildControls, quantize };
+// All controls plus the held speed-boost buttons, which scale every stick while held.
+class ControlSet {
+    constructor(deviceMapper, link, tuning) {
+        this.deviceMapper = deviceMapper;
+        this.controls = buildControls(deviceMapper, link, tuning);
+        this.rates = {};
+        this.boosts = new Map();
+    }
+
+    axis(rates) {
+        this.rates = rates;
+        this.refresh();
+    }
+
+    buttonDown(button) {
+        const multiplier = this.deviceMapper[button]?.speedMultiplier;
+        if (multiplier > 0) {
+            this.boosts.set(button, multiplier);
+            this.refresh();
+        }
+    }
+
+    buttonUp(button) {
+        if (this.boosts.delete(button)) {
+            this.refresh();
+        }
+    }
+
+    stopAll() {
+        this.rates = {};
+        this.boosts.clear();
+        this.refresh();
+    }
+
+    refresh() {
+        const multiplier = Math.max(1, ...this.boosts.values());
+        this.controls.forEach((control) => control.update(this.rates, multiplier));
+    }
+}
+
+module.exports = { Control, ControlSet, buildControls, quantize };
