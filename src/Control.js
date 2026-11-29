@@ -33,7 +33,8 @@ class Control {
         this.maxTilt = Math.max(...this.devices.map((d) => d.maxTiltSpeed ?? 0));
         this.panStep = null;
         this.tiltStep = null;
-        this.lastQuery = this.primary.zero ?? '';
+        this.stopQueries = [this.primary.zero].flat().filter(Boolean);
+        this.lastSent = this.stopQueries.join(' ');
         this.pulse = null;
     }
 
@@ -43,26 +44,26 @@ class Control {
             this.stopPulsing();
             this.panStep = null;
             this.tiltStep = null;
-            this.send(this.primary.zero ?? '');
+            this.send(this.stopQueries);
             return;
         }
 
         // Zoom and focus reuse maxPanSpeed as their speed, so only pan/tilt gets boosted.
-        const boost = ('pantilt' === channelOf(motion.action)) ? speedMultiplier : 1;
+        const boost = ('pantilt' === channelOf(motion.actions[0])) ? speedMultiplier : 1;
         motion.pan *= boost;
         motion.tilt *= boost;
-        this.panStep = quantize(motion.pan, this.panStep, this.maxPan * boost, this.tuning.speedHysteresis);
-        this.tiltStep = quantize(motion.tilt, this.tiltStep, this.maxTilt * boost, this.tuning.speedHysteresis);
+        this.panStep = quantize(motion.pan, this.panStep, Math.floor(this.maxPan * boost), this.tuning.speedHysteresis);
+        this.tiltStep = quantize(motion.tilt, this.tiltStep, Math.floor(this.maxTilt * boost), this.tuning.speedHysteresis);
         const steps = [this.panStep, this.tiltStep].filter((step) => null !== step);
         const speedOf = (step) => (null === step) ? 0 : Math.max(1, step);
-        const query = ptzQuery(motion.action, speedOf(this.panStep), speedOf(this.tiltStep));
+        const queries = motion.actions.map((action) => ptzQuery(action, speedOf(this.panStep), speedOf(this.tiltStep)));
 
-        const canPulse = this.tuning.pulsePeriodMs > 0 && Boolean(this.primary.zero);
+        const canPulse = this.tuning.pulsePeriodMs > 0 && this.stopQueries.length > 0;
         if (canPulse && steps.every((step) => 0 === step)) {
-            this.startPulsing(query, Math.max(motion.pan, motion.tilt));
+            this.startPulsing(queries, Math.max(motion.pan, motion.tilt));
         } else {
             this.stopPulsing();
-            this.send(query);
+            this.send(queries);
         }
     }
 
@@ -86,12 +87,13 @@ class Control {
             const shared = (first.rate > 0) ? first.device.positiveShared : first.device.negativeShared;
             action = shared?.[(second.rate > 0) ? 'positive' : 'negative'];
         }
-        if (!action) {
+        const actions = [action].flat().filter(Boolean);
+        if (0 === actions.length) {
             return null;
         }
 
         return {
-            action,
+            actions,
             pan: Math.max(...active.map(({ device, rate }) => Math.abs(rate) * (device.maxPanSpeed ?? 0))),
             tilt: Math.max(...active.map(({ device, rate }) => Math.abs(rate) * (device.maxTiltSpeed ?? 0))),
         };
@@ -117,7 +119,7 @@ class Control {
         const onMs = Math.min(pulsePeriodMs, Math.max(pulseMinOnMs, pulse.duty * pulsePeriodMs));
         const offMs = pulsePeriodMs - onMs;
         pulse.on = on || offMs < pulseMinOnMs;
-        const delivered = this.send(pulse.on ? pulse.query : this.primary.zero);
+        const delivered = this.send(pulse.on ? pulse.query : this.stopQueries);
         const elapsed = new Promise((resolve) => {
             pulse.timer = setTimeout(resolve, pulse.on ? onMs : offMs);
         });
@@ -135,16 +137,14 @@ class Control {
         }
     }
 
-    send(query) {
-        if (query === this.lastQuery) {
+    send(queries) {
+        const key = queries.join(' ');
+        if (key === this.lastSent) {
             return Promise.resolve();
         }
-        this.lastQuery = query;
-        if (!query) {
-            return Promise.resolve();
-        }
-        const urls = Array.isArray(this.primary.url) ? this.primary.url : [this.primary.url];
-        return Promise.all(urls.filter(Boolean).map((url) => this.link.send(url, query)));
+        this.lastSent = key;
+        const urls = [this.primary.url].flat().filter(Boolean);
+        return Promise.all(urls.flatMap((url) => queries.map((query) => this.link.send(url, query))));
     }
 }
 
@@ -154,7 +154,7 @@ const buildControls = (deviceMapper, link, tuning) => {
     const controls = [];
     const grouped = new Set();
     Object.entries(deviceMapper).forEach(([name, device]) => {
-        if (grouped.has(name) || !isAxisDevice(device)) {
+        if (grouped.has(name) || !device || !isAxisDevice(device)) {
             return;
         }
         const partner = device.shared;

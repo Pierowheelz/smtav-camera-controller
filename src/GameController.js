@@ -98,7 +98,11 @@ class GameController {
             });
 
             window.addEventListener("gamepaddisconnected", (e) => {
-                clearInterval(pads[e.gamepad.index]?.interval);
+                const pad = pads[e.gamepad.index];
+                clearInterval(pad?.interval);
+                Object.keys(pad?.pressed ?? {})
+                    .filter((name) => pad.pressed[name])
+                    .forEach((name) => window.sendEventToProcessHandle('buttonUp', name));
                 delete pads[e.gamepad.index];
                 window.sendEventToProcessHandle('disconnected');
                 window.consoleLog("Gamepad disconnected at index " + e.gamepad.index);

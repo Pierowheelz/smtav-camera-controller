@@ -48,6 +48,27 @@ test('the boost leaves zoom alone', () => {
     assert.deepEqual(sent, ['L zoomin&3']);
 });
 
+test('a fractional boost still sends whole-number speeds', () => {
+    const { sent, controls } = boostRig();
+    controls.deviceMapper.A.speedMultiplier = 1.375;
+    controls.buttonDown('A');
+    controls.axis({ STICK_L_HORIZ: 1 });
+    assert.deepEqual(sent, ['L right&5']);
+});
+
+test('axis inputs accept lists of actions, as buttons do', () => {
+    const sent = [];
+    const link = { send: (url, query) => Promise.resolve(sent.push(query)) };
+    const devices = {
+        DPAD_VERT: { url: LEFT_CAM, positive: ['focusout', 'zoomout'], negative: 'focusin', maxPanSpeed: 2, zero: ['focusstop', 'zoomstop'] },
+        UNUSED: null,
+    };
+    const controls = new ControlSet(devices, link, TUNING);
+    controls.axis({ DPAD_VERT: 1 });
+    controls.axis({ DPAD_VERT: 0 });
+    assert.deepEqual(sent, ['focusout&2', 'zoomout&2', 'focusstop', 'zoomstop']);
+});
+
 test('without a boost button configured, buttons do not change stick speed', () => {
     const { sent, controls } = boostRig();
     controls.axis({ STICK_L_HORIZ: 0.75 });
