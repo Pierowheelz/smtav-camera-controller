@@ -39,6 +39,9 @@ test('camera addresses become PTZ control URLs', () => {
     assert.throws(() => parseCameraUrl(''), /Enter an IP address/);
     assert.throws(() => parseCameraUrl('not a host'), /not a valid/);
     assert.throws(() => parseCameraUrl('ftp://192.168.1.50'), /http:\/\//);
+    ['192.168.1', '192.168.001.010', '30', 'http://10.0.0:8080'].forEach((typo) => {
+        assert.throws(() => parseCameraUrl(typo), /not a valid IP address/, typo);
+    });
 });
 
 test('a first run asks for camera settings and writes both configs', async () => {
@@ -70,11 +73,11 @@ test('defaults are accepted with Enter, and one camera leaves the right-hand con
 
 test('invalid answers are asked again', async () => {
     const root = project();
-    const printed = await run(root, ['3', '1', '', '10.0.0.1', '', '', '0', '99', '4.5', '6', 'maybe', 'y']);
+    const printed = await run(root, ['3', '1', '', '10.0.0.1', '', '', '0', '21', '4.5', '6', 'maybe', 'y']);
 
     assert.match(printed, /Enter 1 or 2/);
     assert.match(printed, /Enter an IP address/);
-    assert.equal(printed.match(/Enter a whole number from 1 to 24/g).length, 3);
+    assert.equal(printed.match(/Enter a whole number from 1 to 20/g).length, 3);
     assert.match(printed, /Enter y or n/);
     assert.equal(load(path.join(root, 'cameras.js')).deviceMapper.STICK_L_HORIZ.maxPanSpeed, 6);
 });

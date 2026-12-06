@@ -6,7 +6,7 @@ const { spawnSync } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
 const PTZ_PATH = '/cgi-bin/ptzctrl.cgi';
-const MAX_SPEED_LIMIT = 24;
+const MAX_SPEED_LIMIT = 20;
 
 const CONFIGS = {
     cameras: {
@@ -54,8 +54,7 @@ const ensureDependencies = (root, log) => {
         return;
     } catch {}
     log('Installing dependencies with npm install. This downloads Chrome, so it can take a few minutes.');
-    const isWindows = 'win32' === process.platform;
-    const result = spawnSync(isWindows ? 'npm.cmd' : 'npm', ['install'], { cwd: root, stdio: 'inherit', shell: isWindows });
+    const result = spawnSync('npm', ['install'], { cwd: root, stdio: 'inherit' });
     if (0 !== result.status) {
         throw new Error('npm install failed. Fix the error above, then run `npm install` and `npm start` again.');
     }
@@ -67,11 +66,17 @@ const parseCameraUrl = (text) => {
     if (!trimmed) {
         throw new Error('Enter an IP address or URL.');
     }
+    const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed);
     let url;
     try {
-        url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`);
+        url = new URL(hasScheme ? trimmed : `http://${trimmed}`);
     } catch {
         throw new Error(`"${trimmed}" is not a valid IP address or URL.`);
+    }
+    // URL quietly turns "192.168.1" into 192.168.0.1 and reads "010" as octal, so numeric hosts must already be exact.
+    const typedHost = trimmed.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').split(/[/:?#]/)[0];
+    if (/^[\d.]+$/.test(typedHost) && typedHost !== url.hostname) {
+        throw new Error(`"${typedHost}" is not a valid IP address. Use four numbers from 0 to 255, like 192.168.1.10.`);
     }
     if (!['http:', 'https:'].includes(url.protocol)) {
         throw new Error('Camera URLs must start with http:// or https://.');
@@ -143,7 +148,11 @@ const askCameraSettings = async (input, output) => {
             ('1' === count) ? 'Camera IP address or URL: ' : 'Left camera IP address or URL (left stick, left trigger/bumper): ',
             parseCameraUrl,
         );
+        output.write(`  Using ${cameraLeft}\n`);
         const cameraRight = ('1' === count) ? null : await ask('Right camera IP address or URL (right stick, right trigger/bumper): ', parseCameraUrl);
+        if (cameraRight) {
+            output.write(`  Using ${cameraRight}\n`);
+        }
         const username = await ask('Camera username [admin]: ', (text) => text.trim() || 'admin');
         const password = await ask('Camera password [admin]: ', (text) => text || 'admin');
         output.write(`\nMaximum speed is how fast a camera pans and tilts with the stick pushed all the way (1 to ${MAX_SPEED_LIMIT}).\n`);
