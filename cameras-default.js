@@ -2,9 +2,15 @@
 const username = "admin";
 const password = "admin";
 
-// Helper variable for camera endpoints (optionally, define these in your deviceMapper)
+// Helper variable for camera endpoints (optionally, define these in your deviceMapper). Set cameraRight to null for a single camera.
 const cameraLeft = "http://192.168.1.1/cgi-bin/ptzctrl.cgi";
 const cameraRight = "http://192.168.1.2/cgi-bin/ptzctrl.cgi";
+
+// Pan/tilt speed at full stick travel
+const maxSpeed = 4;
+
+// Fine control: a light stick push pulses the slowest speed on and off, to move slower than the camera's slowest speed
+const fineControl = true;
 
 // REQUIRED: Map your controls to device actions
 const deviceMapper = {
@@ -13,7 +19,7 @@ const deviceMapper = {
         shared: "STICK_L_VERT",
         negative: "left",
         positive: "right",
-        maxPanSpeed: 4,
+        maxPanSpeed: maxSpeed,
         maxTiltSpeed: 0,
         zero: "ptzstop",
         negativeShared: {
@@ -31,7 +37,7 @@ const deviceMapper = {
         negative: "up",
         positive: "down",
         maxPanSpeed: 0,
-        maxTiltSpeed: 4,
+        maxTiltSpeed: maxSpeed,
         zero: "ptzstop",
         negativeShared: {
             negative: "leftup",
@@ -47,7 +53,7 @@ const deviceMapper = {
         shared: "STICK_R_VERT",
         negative: "left",
         positive: "right",
-        maxPanSpeed: 4,
+        maxPanSpeed: maxSpeed,
         maxTiltSpeed: 0,
         zero: "ptzstop",
         negativeShared: {
@@ -65,7 +71,7 @@ const deviceMapper = {
         negative: "up",
         positive: "down",
         maxPanSpeed: 0,
-        maxTiltSpeed: 4,
+        maxTiltSpeed: maxSpeed,
         zero: "ptzstop",
         negativeShared: {
             negative: "leftup",
@@ -142,4 +148,4 @@ const deviceMapper = {
     },
 };
 
-module.exports = { username, password, deviceMapper };
+module.exports = { username, password, fineControl, deviceMapper };

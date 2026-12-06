@@ -41,3 +41,6 @@ jspm_packages/
 # controller / camera config files
 controller.js
 cameras.js
+
+# Backups made by the setup wizard
+*.bak

@@ -8,15 +8,19 @@ Installation and setup
 ---
 1. Download the repo using `git clone https://github.com/Pierowheelz/smtav-camera-controller.git`.
 1. Navigate into the repo using `cd smtav-camera-controller`.
-1. Install dependencies using `npm install`.
-1. Clone the cameras-default.js and controller-default.js files to cameras.js and controller.js respectively.
-    ```
-    cp cameras-default.js cameras.js
-    cp controller-default.js controller.js
-    ```
-1. Run the setup `node index.js --config` and map out your controller. Edit your controller.js file and name/label your inputs correctly (note: these defaults are based on an 8bitdo xbox-style controller).
-1. Edit the camera.js file and set up your actions.
-1. Run `node index.js`.
+1. Run `npm start`. The first run installs dependencies, creates cameras.js and controller.js from the default files, and asks for:
+    - the number of cameras (1 or 2) and their IP addresses or URLs
+    - the camera username and password
+    - the maximum pan/tilt speed
+    - whether to turn on fine control
+1. Run the controller setup `node index.js --config` and map out your controller. Edit your controller.js file and name/label your inputs correctly (note: these defaults are based on an 8bitdo xbox-style controller).
+1. Edit the cameras.js file to change your button mappings.
+
+To answer the setup questions again, run `npm start -- --setup`. Your old cameras.js is kept as a `.bak` file.
+
+Start on login
+---
+Run `npm run autostart` to start the controller each time you log in to the desktop (Linux only). It adds an entry to `~/.config/autostart`. The controller's output goes to controller.log in this folder. To stop it starting on login, run `npm run autostart -- --remove`.
 
 Fine control
 ---
@@ -24,7 +28,7 @@ The cameras only accept whole-number speeds, and speed 1 is the slowest. To go s
 
 To move faster, map a button with `speedMultiplier: 2` in cameras.js (see the commented `"A"` example). While it is held, every stick runs at twice its speed, up to twice its `maxPanSpeed`/`maxTiltSpeed`. Zoom and focus are unaffected.
 
-Tune this with the `TUNING` values at the top of `index.js`. Set `pulsePeriodMs` to `0` to turn pulsing off. Run the tests with `npm test`.
+Set `fineControl` to `false` in cameras.js to turn pulsing off. Tune it with the `TUNING` values at the top of `src/app.js`. Run the tests with `npm test`.
 
 Troubleshooting
 ---
@@ -41,10 +45,4 @@ Consider the following...
 1. Automate startup using either Boot on AC power restoration (in the BIOS), or Wake-On-LAN.
 1. Make sure that you install a Desktop version of Linux (I couldn't get headless to work).
 1. Make sure to use an x86 based PC. I tried but failed to deploy this on a Raspberry Pi.
-1. Create a bash script to simplify the process of running the `node index.js` script. Bash scripts are simple to run on startup.
-    eg.
-    ```
-    #!/bin/bash
-
-    node index.js
-    ```
+1. Run `npm run autostart` so the controller starts when the PC logs in. Set the desktop to log in automatically.
