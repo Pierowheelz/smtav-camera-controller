@@ -6,7 +6,7 @@ const { spawnSync } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
 const PTZ_PATH = '/cgi-bin/ptzctrl.cgi';
-const MAX_SPEED_LIMIT = 20;
+const MAX_SPEED_LIMIT = 10;
 
 const CONFIGS = {
     cameras: {

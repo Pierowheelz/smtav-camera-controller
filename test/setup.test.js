@@ -73,11 +73,11 @@ test('defaults are accepted with Enter, and one camera leaves the right-hand con
 
 test('invalid answers are asked again', async () => {
     const root = project();
-    const printed = await run(root, ['3', '1', '', '10.0.0.1', '', '', '0', '21', '4.5', '6', 'maybe', 'y']);
+    const printed = await run(root, ['3', '1', '', '10.0.0.1', '', '', '0', '11', '4.5', '6', 'maybe', 'y']);
 
     assert.match(printed, /Enter 1 or 2/);
     assert.match(printed, /Enter an IP address/);
-    assert.equal(printed.match(/Enter a whole number from 1 to 20/g).length, 3);
+    assert.equal(printed.match(/Enter a whole number from 1 to 10/g).length, 3);
     assert.match(printed, /Enter y or n/);
     assert.equal(load(path.join(root, 'cameras.js')).deviceMapper.STICK_L_HORIZ.maxPanSpeed, 6);
 });
